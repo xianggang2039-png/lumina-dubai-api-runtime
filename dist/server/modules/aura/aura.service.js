@@ -1441,8 +1441,14 @@ let AuraService = class AuraService {
     async adminMembers(query = '') {
         const q = `%${String(query || '').trim()}%`;
         const rows = await this.db.execute((0, _drizzleorm.sql)`
-      SELECT p.*, c.email, c.phone, c.status AS customer_status, c.created_at AS joined_at,
-             m.tier, m.active_until, m.seller_tier
+      SELECT p.*,
+             to_jsonb(c)->>'email' AS email,
+             to_jsonb(c)->>'phone' AS phone,
+             to_jsonb(c)->>'status' AS customer_status,
+             to_jsonb(c)->>'created_at' AS joined_at,
+             to_jsonb(m)->>'tier' AS tier,
+             to_jsonb(m)->>'active_until' AS active_until,
+             to_jsonb(m)->>'seller_tier' AS seller_tier
       FROM aura_profiles p
       LEFT JOIN customers c ON c.id = p.customer_id
       LEFT JOIN aura_memberships m ON m.customer_id = p.customer_id
