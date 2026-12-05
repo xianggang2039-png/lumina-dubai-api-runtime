@@ -1570,13 +1570,37 @@ let AuraService = class AuraService {
     }
     async adminOrders() {
         const rows = await this.db.execute((0, _drizzleorm.sql)`
-      SELECT o.*, c.email, c.full_name
+      SELECT o.*, c.email, c.full_name, c.phone,
+             i.title_en AS item_title_en, i.title_zh AS item_title_zh,
+             i.photos AS item_photos, i.category AS item_category,
+             i.price_aed AS item_price,
+             sp.name_en AS seller_name_en, sp.name_zh AS seller_name_zh,
+             sp.code AS seller_code, sp.id AS seller_profile_id,
+             sc.email AS seller_email, sc.phone AS seller_phone
       FROM aura_orders o
       LEFT JOIN customers c ON c.id = o.customer_id
+      LEFT JOIN aura_showcase_items i ON i.id = o.item_id
+      LEFT JOIN aura_profiles sp ON sp.id = i.seller_profile_id
+      LEFT JOIN customers sc ON sc.id = sp.customer_id
       ORDER BY o.created_at DESC
-      LIMIT 200
+      LIMIT 300
     `);
-        return rows;
+        return rows.map((r)=>({
+                ...r,
+                itemTitleZh: r.item_title_zh || '',
+                itemTitleEn: r.item_title_en || '',
+                itemPhoto: (r.item_photos || [])[0] || '',
+                itemCategory: r.item_category || '',
+                itemPrice: r.item_price === null || r.item_price === undefined ? null : Number(r.item_price),
+                sellerName: r.seller_name_en || r.seller_name_zh || '',
+                sellerCode: r.seller_code || '',
+                sellerId: r.seller_profile_id || '',
+                sellerEmail: r.seller_email || '',
+                sellerPhone: r.seller_phone || '',
+                buyerName: r.full_name || '',
+                buyerEmail: r.email || '',
+                buyerPhone: r.phone || ''
+            }));
     }
     async adminGrantMembership(customerId, tier, days, adminId = '') {
         const safeTier = String(tier || 'monthly');
@@ -2004,21 +2028,47 @@ let AuraService = class AuraService {
                 code: r.code || ''
             }));
     }
-    async adminShowcases() {
+    async adminShowcases(status = '') {
+        const wanted = [
+            'active',
+            'hidden',
+            'sold'
+        ].includes(String(status)) ? String(status) : '';
         const rows = await this.db.execute((0, _drizzleorm.sql)`
       SELECT i.*, p.name_en AS seller_name_en, p.name_zh AS seller_name_zh,
-             p.code AS seller_code, p.customer_id AS seller_customer_id
+             p.code AS seller_code, p.customer_id AS seller_customer_id,
+             p.photos AS seller_photos,
+             sc.email AS seller_email, sc.phone AS seller_phone,
+             m.seller_tier AS seller_tier, m.seller_active_until AS seller_active_until
       FROM aura_showcase_items i
       LEFT JOIN aura_profiles p ON p.id = i.seller_profile_id
-      ORDER BY i.created_at DESC
+      LEFT JOIN customers sc ON sc.id = p.customer_id
+      LEFT JOIN aura_memberships m ON m.customer_id = p.customer_id
+      WHERE (${wanted === ''} OR i.status = ${wanted})
+      ORDER BY CASE WHEN i.status = 'active' THEN 0 WHEN i.status = 'sold' THEN 1 ELSE 2 END,
+               i.created_at DESC
       LIMIT 300
     `);
-        return rows.map((i)=>({
+        const stats = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT
+        COUNT(*) FILTER (WHERE status = 'active')::int AS active,
+        COUNT(*) FILTER (WHERE status = 'sold')::int AS sold,
+        COUNT(*) FILTER (WHERE status = 'hidden')::int AS hidden,
+        COUNT(*)::int AS total,
+        COALESCE(SUM(price_aed) FILTER (WHERE status = 'active'), 0) AS active_value
+      FROM aura_showcase_items
+    `);
+        const items = rows.map((i)=>({
                 id: i.id,
                 sellerId: i.seller_profile_id,
                 sellerName: i.seller_name_en || i.seller_name_zh || '',
                 sellerCode: i.seller_code || '',
                 sellerCustomerId: i.seller_customer_id || '',
+                sellerPhoto: (i.seller_photos || [])[0] || '',
+                sellerEmail: i.seller_email || '',
+                sellerPhone: i.seller_phone || '',
+                sellerTier: i.seller_tier || 'none',
+                sellerUntil: i.seller_active_until || null,
                 category: i.category,
                 titleEn: i.title_en,
                 titleZh: i.title_zh,
@@ -2030,6 +2080,16 @@ let AuraService = class AuraService {
                 sortOrder: i.sort_order,
                 createdAt: i.created_at
             }));
+        return {
+            items,
+            stats: {
+                active: Number(stats[0]?.active || 0),
+                sold: Number(stats[0]?.sold || 0),
+                hidden: Number(stats[0]?.hidden || 0),
+                total: Number(stats[0]?.total || 0),
+                activeValue: Number(stats[0]?.active_value || 0)
+            }
+        };
     }
     async resolveSellerProfileId(key) {
         const rows = await this.db.execute((0, _drizzleorm.sql)`

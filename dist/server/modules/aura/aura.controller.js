@@ -804,8 +804,8 @@ let AuraController = class AuraController {
     async adminRisk(limit) {
         return this.aura.adminRiskEvents(Number(limit) || 100);
     }
-    async adminShowcases() {
-        return this.aura.adminShowcases();
+    async adminShowcases(status) {
+        return this.aura.adminShowcases(status || '');
     }
     async adminCreateShowcase(req, dto) {
         return this.aura.adminCreateShowcase(dto, this.adminId(req));
@@ -1278,8 +1278,11 @@ _ts_decorate([
 _ts_decorate([
     (0, _common.Get)('admin/showcases'),
     (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_param(0, (0, _common.Query)('status')),
     _ts_metadata("design:type", Function),
-    _ts_metadata("design:paramtypes", []),
+    _ts_metadata("design:paramtypes", [
+        String
+    ]),
     _ts_metadata("design:returntype", Promise)
 ], AuraController.prototype, "adminShowcases", null);
 _ts_decorate([
