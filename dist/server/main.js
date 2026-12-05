@@ -721,6 +721,11 @@ async function bootstrap() {
             if (!origin || allowedOrigins.has(origin)) {
                 return callback(null, true);
             }
+            // Firebase Hosting 预览频道（adult-sexual-products--<channel>-<hash>.web.app）也放行，
+            // 便于上线前用预览地址验收真实数据
+            if (/^https:\/\/adult-sexual-products--[a-z0-9-]+\.web\.app$/.test(origin)) {
+                return callback(null, true);
+            }
             return callback(null, false);
         },
         credentials: true,
