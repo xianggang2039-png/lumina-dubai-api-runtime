@@ -14,6 +14,7 @@ const _classtransformer = require("class-transformer");
 const _productsservice = require("./products.service");
 const _productcollectorservice = require("./product-collector.service");
 const _adminauthguard = require("../admin-auth/admin-auth.guard");
+const _adminauthservice = require("../admin-auth/admin-auth.service");
 const _requirepermissiondecorator = require("../admin-auth/require-permission.decorator");
 const _translationservice = require("./translation.service");
 function _ts_decorate(decorators, target, key, desc) {
@@ -320,8 +321,8 @@ _ts_decorate([
     _ts_metadata("design:type", Array)
 ], ReorderProductsDto.prototype, "items", void 0);
 let ProductsController = class ProductsController {
-    async findList(page, pageSize, categoryId, search, isFeatured, minPrice, maxPrice, stockMin, isActive) {
-        return this.productsService.findPublicList({
+    async findList(adminToken, page, pageSize, categoryId, search, isFeatured, minPrice, maxPrice, stockMin, isActive) {
+        const params = {
             page: page ? parseInt(page, 10) : undefined,
             pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
             categoryId,
@@ -331,9 +332,30 @@ let ProductsController = class ProductsController {
             maxPrice: maxPrice !== undefined ? Number(maxPrice) : undefined,
             stockMin: stockMin !== undefined ? parseInt(stockMin, 10) : undefined,
             isActive: isActive !== undefined ? isActive === 'true' : undefined
-        });
+        };
+        // 兼容旧后台包：带有效管理员 token 时返回采购价等内部字段；
+        // 匿名/普通用户始终只拿公开字段。
+        if (adminToken) {
+            const adminId = this.adminAuthService.verifyToken(adminToken);
+            if (adminId) {
+                const result = await this.adminAuthService.getAdminWithPermissions(adminId);
+                if (result?.admin.isActive && result.role.isActive && this.adminAuthService.hasPermission(result.permissions, 'products:manage')) {
+                    return this.productsService.findList(params, true);
+                }
+            }
+        }
+        return this.productsService.findPublicList(params);
     }
-    async findOne(id) {
+    async findOne(id, adminToken) {
+        if (adminToken) {
+            const adminId = this.adminAuthService.verifyToken(adminToken);
+            if (adminId) {
+                const result = await this.adminAuthService.getAdminWithPermissions(adminId);
+                if (result?.admin.isActive && result.role.isActive && this.adminAuthService.hasPermission(result.permissions, 'products:manage')) {
+                    return this.productsService.findOne(id, true);
+                }
+            }
+        }
         return this.productsService.findPublicOne(id);
     }
     // 后台商品列表：包含采购价、货源链接等内部字段，必须带管理员 token
@@ -517,25 +539,28 @@ let ProductsController = class ProductsController {
             return '电商';
         }
     }
-    constructor(productsService, translationService, collectorService){
+    constructor(productsService, translationService, collectorService, adminAuthService){
         this.productsService = productsService;
         this.translationService = translationService;
         this.collectorService = collectorService;
+        this.adminAuthService = adminAuthService;
     }
 };
 _ts_decorate([
     (0, _common.Get)('products'),
-    _ts_param(0, (0, _common.Query)('page')),
-    _ts_param(1, (0, _common.Query)('pageSize')),
-    _ts_param(2, (0, _common.Query)('categoryId')),
-    _ts_param(3, (0, _common.Query)('search')),
-    _ts_param(4, (0, _common.Query)('isFeatured')),
-    _ts_param(5, (0, _common.Query)('minPrice')),
-    _ts_param(6, (0, _common.Query)('maxPrice')),
-    _ts_param(7, (0, _common.Query)('stockMin')),
-    _ts_param(8, (0, _common.Query)('isActive')),
+    _ts_param(0, (0, _common.Headers)('x-admin-auth')),
+    _ts_param(1, (0, _common.Query)('page')),
+    _ts_param(2, (0, _common.Query)('pageSize')),
+    _ts_param(3, (0, _common.Query)('categoryId')),
+    _ts_param(4, (0, _common.Query)('search')),
+    _ts_param(5, (0, _common.Query)('isFeatured')),
+    _ts_param(6, (0, _common.Query)('minPrice')),
+    _ts_param(7, (0, _common.Query)('maxPrice')),
+    _ts_param(8, (0, _common.Query)('stockMin')),
+    _ts_param(9, (0, _common.Query)('isActive')),
     _ts_metadata("design:type", Function),
     _ts_metadata("design:paramtypes", [
+        String,
         String,
         String,
         String,
@@ -551,8 +576,10 @@ _ts_decorate([
 _ts_decorate([
     (0, _common.Get)('products/:id'),
     _ts_param(0, (0, _common.Param)('id')),
+    _ts_param(1, (0, _common.Headers)('x-admin-auth')),
     _ts_metadata("design:type", Function),
     _ts_metadata("design:paramtypes", [
+        String,
         String
     ]),
     _ts_metadata("design:returntype", Promise)
@@ -759,7 +786,8 @@ ProductsController = _ts_decorate([
     _ts_metadata("design:paramtypes", [
         typeof _productsservice.ProductsService === "undefined" ? Object : _productsservice.ProductsService,
         typeof _translationservice.TranslationService === "undefined" ? Object : _translationservice.TranslationService,
-        typeof _productcollectorservice.ProductCollectorService === "undefined" ? Object : _productcollectorservice.ProductCollectorService
+        typeof _productcollectorservice.ProductCollectorService === "undefined" ? Object : _productcollectorservice.ProductCollectorService,
+        typeof _adminauthservice.AdminAuthService === "undefined" ? Object : _adminauthservice.AdminAuthService
     ])
 ], ProductsController);
 
