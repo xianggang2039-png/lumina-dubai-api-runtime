@@ -1356,6 +1356,7 @@ let AuraService = class AuraService {
           (code, customer_id, name_en, name_zh, age, gender, country, country_code,
            city, flag, role_en, role_zh, bio_en, bio_zh, photos, height_cm, langs,
            dynamic_key, dynamic_en, dynamic_zh, ind_en, ind_zh, tags_en, tags_zh,
+           circle, intent, contact_type, contact_value,
            verified, vip, online, match_score, newest_order, is_demo, status)
         VALUES
           (${code}, ${p.customerId || null}, ${nameEn}, ${p.name_zh || p.nameZh || nameEn},
@@ -1368,6 +1369,9 @@ let AuraService = class AuraService {
            ${p.ind_en || ''}, ${p.ind_zh || ''},
            ${Array.isArray(p.tags_en) ? p.tags_en : []},
            ${Array.isArray(p.tags_zh) ? p.tags_zh : []},
+           ${p.circle || 'both'}, ${p.intent || p.lookingFor || 'all'},
+           ${p.contactType || p.contact_type || 'wechat'},
+           ${p.contactValue || p.contact_value || ''},
            ${!!p.verified}, ${!!p.vip}, ${!!p.online},
            ${Number(p.matchScore || p.match_score || 90)},
            ${Number(p.newestOrder || p.newest_order || 0)},
@@ -1396,6 +1400,10 @@ let AuraService = class AuraService {
           ind_zh = EXCLUDED.ind_zh,
           tags_en = EXCLUDED.tags_en,
           tags_zh = EXCLUDED.tags_zh,
+          circle = EXCLUDED.circle,
+          intent = EXCLUDED.intent,
+          contact_type = EXCLUDED.contact_type,
+          contact_value = EXCLUDED.contact_value,
           verified = EXCLUDED.verified,
           vip = EXCLUDED.vip,
           online = EXCLUDED.online,
