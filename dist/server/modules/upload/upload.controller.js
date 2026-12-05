@@ -45,9 +45,11 @@ let UploadController = class UploadController {
         return `${proto}://${host}`;
     }
     async tryCatbox(buf, filename, mime) {
+        // 图床整站 503 时不要每次都白等超时：失败后熔断 10 分钟，直接落库
+        if (Date.now() < UploadController.catboxDownUntil) return null;
         try {
             const controller = new AbortController();
-            const timer = setTimeout(()=>controller.abort(), 12000);
+            const timer = setTimeout(()=>controller.abort(), 5000);
             const fd = new FormData();
             fd.append('reqtype', 'fileupload');
             fd.append('fileToUpload', new Blob([
@@ -63,8 +65,10 @@ let UploadController = class UploadController {
             clearTimeout(timer);
             const text = (await res.text()).trim();
             if (res.ok && /^https?:\/\/\S+$/.test(text)) return text;
+            UploadController.catboxDownUntil = Date.now() + 10 * 60 * 1000;
             return null;
         } catch  {
+            UploadController.catboxDownUntil = Date.now() + 10 * 60 * 1000;
             return null;
         }
     }
@@ -138,6 +142,7 @@ let UploadController = class UploadController {
         this.db = db;
     }
 };
+UploadController.catboxDownUntil = 0;
 _ts_decorate([
     (0, _common.Post)('upload'),
     _ts_param(0, (0, _common.Body)()),

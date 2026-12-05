@@ -354,6 +354,281 @@ _ts_decorate([
     ]),
     _ts_metadata("design:type", String)
 ], AdminReportPatchDto.prototype, "status", void 0);
+let AdminCreateMemberDto = class AdminCreateMemberDto {
+};
+_ts_decorate([
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "account", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "password", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "name", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsInt)(),
+    _ts_metadata("design:type", Number)
+], AdminCreateMemberDto.prototype, "age", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "gender", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "country", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "city", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "role", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "circle", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "bio", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsArray)(),
+    _ts_metadata("design:type", Array)
+], AdminCreateMemberDto.prototype, "photos", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsArray)(),
+    _ts_metadata("design:type", Array)
+], AdminCreateMemberDto.prototype, "tags", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    _ts_metadata("design:type", Number)
+], AdminCreateMemberDto.prototype, "heightCm", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "langs", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "contactType", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "contactValue", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsBoolean)(),
+    _ts_metadata("design:type", Boolean)
+], AdminCreateMemberDto.prototype, "verified", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "vipTier", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    _ts_metadata("design:type", Number)
+], AdminCreateMemberDto.prototype, "vipDays", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminCreateMemberDto.prototype, "sellerTier", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    _ts_metadata("design:type", Number)
+], AdminCreateMemberDto.prototype, "sellerDays", void 0);
+let AdminMemberFullPatchDto = class AdminMemberFullPatchDto extends AdminProfilePatchDto {
+};
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "nameZh", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "gender", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "country", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "bioEn", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "bioZh", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsArray)(),
+    _ts_metadata("design:type", Array)
+], AdminMemberFullPatchDto.prototype, "tagsEn", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsArray)(),
+    _ts_metadata("design:type", Array)
+], AdminMemberFullPatchDto.prototype, "tagsZh", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    _ts_metadata("design:type", Number)
+], AdminMemberFullPatchDto.prototype, "heightCm", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "langs", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "email", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "phone", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "fullName", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "password", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminMemberFullPatchDto.prototype, "sellerTier", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    _ts_metadata("design:type", Number)
+], AdminMemberFullPatchDto.prototype, "sellerDays", void 0);
+let AdminShowcaseDto = class AdminShowcaseDto {
+};
+_ts_decorate([
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcaseDto.prototype, "sellerId", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcaseDto.prototype, "category", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcaseDto.prototype, "titleEn", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcaseDto.prototype, "titleZh", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcaseDto.prototype, "descEn", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcaseDto.prototype, "descZh", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    _ts_metadata("design:type", Number)
+], AdminShowcaseDto.prototype, "priceAED", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsArray)(),
+    _ts_metadata("design:type", Array)
+], AdminShowcaseDto.prototype, "photos", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcaseDto.prototype, "status", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    _ts_metadata("design:type", Number)
+], AdminShowcaseDto.prototype, "sortOrder", void 0);
+let AdminShowcasePatchDto = class AdminShowcasePatchDto {
+};
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcasePatchDto.prototype, "sellerId", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcasePatchDto.prototype, "category", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcasePatchDto.prototype, "titleEn", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcasePatchDto.prototype, "titleZh", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcasePatchDto.prototype, "descEn", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcasePatchDto.prototype, "descZh", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    _ts_metadata("design:type", Number)
+], AdminShowcasePatchDto.prototype, "priceAED", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsArray)(),
+    _ts_metadata("design:type", Array)
+], AdminShowcasePatchDto.prototype, "photos", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    (0, _classvalidator.IsString)(),
+    _ts_metadata("design:type", String)
+], AdminShowcasePatchDto.prototype, "status", void 0);
+_ts_decorate([
+    (0, _classvalidator.IsOptional)(),
+    _ts_metadata("design:type", Number)
+], AdminShowcasePatchDto.prototype, "sortOrder", void 0);
 let AdminMembershipDto = class AdminMembershipDto {
 };
 _ts_decorate([
@@ -509,7 +784,37 @@ let AuraController = class AuraController {
         return this.aura.adminMembers(q || '');
     }
     async adminUpdateMember(req, id, dto) {
-        return this.aura.adminUpdateProfile(id, dto, this.adminId(req));
+        return this.aura.adminUpdateMember(id, dto, this.adminId(req));
+    }
+    async adminMemberDetail(id) {
+        return this.aura.adminMemberDetail(id);
+    }
+    async adminCreateMember(req, dto) {
+        return this.aura.adminCreateMember(dto, this.adminId(req));
+    }
+    async adminDeleteMember(req, id) {
+        return this.aura.adminDeleteMember(id, this.adminId(req));
+    }
+    async adminThreads(q) {
+        return this.aura.adminThreads(q || '');
+    }
+    async adminThreadMessages(id) {
+        return this.aura.adminThreadMessages(id);
+    }
+    async adminRisk(limit) {
+        return this.aura.adminRiskEvents(Number(limit) || 100);
+    }
+    async adminShowcases() {
+        return this.aura.adminShowcases();
+    }
+    async adminCreateShowcase(req, dto) {
+        return this.aura.adminCreateShowcase(dto, this.adminId(req));
+    }
+    async adminUpdateShowcase(req, id, dto) {
+        return this.aura.adminUpdateShowcase(id, dto, this.adminId(req));
+    }
+    async adminDeleteShowcase(req, id) {
+        return this.aura.adminDeleteShowcase(id, this.adminId(req));
     }
     async adminReports(status) {
         return this.aura.adminReports(status || 'open');
@@ -902,10 +1207,119 @@ _ts_decorate([
     _ts_metadata("design:paramtypes", [
         typeof Request === "undefined" ? Object : Request,
         String,
-        typeof AdminProfilePatchDto === "undefined" ? Object : AdminProfilePatchDto
+        typeof AdminMemberFullPatchDto === "undefined" ? Object : AdminMemberFullPatchDto
     ]),
     _ts_metadata("design:returntype", Promise)
 ], AuraController.prototype, "adminUpdateMember", null);
+_ts_decorate([
+    (0, _common.Get)('admin/members/:id'),
+    (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_param(0, (0, _common.Param)('id')),
+    _ts_metadata("design:type", Function),
+    _ts_metadata("design:paramtypes", [
+        String
+    ]),
+    _ts_metadata("design:returntype", Promise)
+], AuraController.prototype, "adminMemberDetail", null);
+_ts_decorate([
+    (0, _common.Post)('admin/members'),
+    (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_param(0, (0, _common.Req)()),
+    _ts_param(1, (0, _common.Body)()),
+    _ts_metadata("design:type", Function),
+    _ts_metadata("design:paramtypes", [
+        typeof Request === "undefined" ? Object : Request,
+        typeof AdminCreateMemberDto === "undefined" ? Object : AdminCreateMemberDto
+    ]),
+    _ts_metadata("design:returntype", Promise)
+], AuraController.prototype, "adminCreateMember", null);
+_ts_decorate([
+    (0, _common.Delete)('admin/members/:id'),
+    (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_param(0, (0, _common.Req)()),
+    _ts_param(1, (0, _common.Param)('id')),
+    _ts_metadata("design:type", Function),
+    _ts_metadata("design:paramtypes", [
+        typeof Request === "undefined" ? Object : Request,
+        String
+    ]),
+    _ts_metadata("design:returntype", Promise)
+], AuraController.prototype, "adminDeleteMember", null);
+_ts_decorate([
+    (0, _common.Get)('admin/threads'),
+    (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_param(0, (0, _common.Query)('q')),
+    _ts_metadata("design:type", Function),
+    _ts_metadata("design:paramtypes", [
+        String
+    ]),
+    _ts_metadata("design:returntype", Promise)
+], AuraController.prototype, "adminThreads", null);
+_ts_decorate([
+    (0, _common.Get)('admin/threads/:id/messages'),
+    (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_param(0, (0, _common.Param)('id')),
+    _ts_metadata("design:type", Function),
+    _ts_metadata("design:paramtypes", [
+        String
+    ]),
+    _ts_metadata("design:returntype", Promise)
+], AuraController.prototype, "adminThreadMessages", null);
+_ts_decorate([
+    (0, _common.Get)('admin/risk'),
+    (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_param(0, (0, _common.Query)('limit')),
+    _ts_metadata("design:type", Function),
+    _ts_metadata("design:paramtypes", [
+        String
+    ]),
+    _ts_metadata("design:returntype", Promise)
+], AuraController.prototype, "adminRisk", null);
+_ts_decorate([
+    (0, _common.Get)('admin/showcases'),
+    (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_metadata("design:type", Function),
+    _ts_metadata("design:paramtypes", []),
+    _ts_metadata("design:returntype", Promise)
+], AuraController.prototype, "adminShowcases", null);
+_ts_decorate([
+    (0, _common.Post)('admin/showcases'),
+    (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_param(0, (0, _common.Req)()),
+    _ts_param(1, (0, _common.Body)()),
+    _ts_metadata("design:type", Function),
+    _ts_metadata("design:paramtypes", [
+        typeof Request === "undefined" ? Object : Request,
+        typeof AdminShowcaseDto === "undefined" ? Object : AdminShowcaseDto
+    ]),
+    _ts_metadata("design:returntype", Promise)
+], AuraController.prototype, "adminCreateShowcase", null);
+_ts_decorate([
+    (0, _common.Patch)('admin/showcases/:id'),
+    (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_param(0, (0, _common.Req)()),
+    _ts_param(1, (0, _common.Param)('id')),
+    _ts_param(2, (0, _common.Body)()),
+    _ts_metadata("design:type", Function),
+    _ts_metadata("design:paramtypes", [
+        typeof Request === "undefined" ? Object : Request,
+        String,
+        typeof AdminShowcasePatchDto === "undefined" ? Object : AdminShowcasePatchDto
+    ]),
+    _ts_metadata("design:returntype", Promise)
+], AuraController.prototype, "adminUpdateShowcase", null);
+_ts_decorate([
+    (0, _common.Delete)('admin/showcases/:id'),
+    (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
+    _ts_param(0, (0, _common.Req)()),
+    _ts_param(1, (0, _common.Param)('id')),
+    _ts_metadata("design:type", Function),
+    _ts_metadata("design:paramtypes", [
+        typeof Request === "undefined" ? Object : Request,
+        String
+    ]),
+    _ts_metadata("design:returntype", Promise)
+], AuraController.prototype, "adminDeleteShowcase", null);
 _ts_decorate([
     (0, _common.Get)('admin/reports'),
     (0, _common.UseGuards)(_adminauthguard.AdminAuthGuard),
