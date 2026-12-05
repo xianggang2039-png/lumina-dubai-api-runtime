@@ -205,7 +205,7 @@ let AuraService = class AuraService {
       VALUES
         (${customerId}, ${code}, ${input.name}, ${input.name}, ${Number(input.age) || 0},
          ${input.gender || 'female'}, ${input.country || ''}, ${input.country || ''},
-         ${input.city || ''}, '', ${role}, ${role}, ${textArray(photos)}, ${circle}, ${circle},
+         ${input.city || ''}, '', ${role}, ${role}, ${textArray(photos)}, ${circle}, 'friends',
          'friends', ${input.contactType || 'wechat'}, ${input.contactValue || ''},
          false, false, true, false, 'active')
       ON CONFLICT (customer_id) WHERE customer_id IS NOT NULL DO UPDATE SET
@@ -800,9 +800,8 @@ let AuraService = class AuraService {
     }
     async listThreads(customerId) {
         const rows = await this.db.execute((0, _drizzleorm.sql)`
-      SELECT t.id, t.profile_id, t.last_message_at, t.last_read_at,
-             p.code, p.name_en, p.name_zh, p.city, p.country, p.flag, p.photos,
-             p.age, p.role_en, p.role_zh,
+      SELECT t.id AS thread_id, t.profile_id, t.last_message_at, t.last_read_at,
+             p.*,
              (SELECT m.body FROM aura_messages m
               WHERE m.thread_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body,
              (SELECT m.sender FROM aura_messages m
@@ -817,7 +816,7 @@ let AuraService = class AuraService {
       LIMIT 50
     `);
         return rows.map((r)=>({
-                id: r.id,
+                id: r.thread_id,
                 profileId: r.profile_id,
                 lastMessageAt: r.last_message_at,
                 lastBody: r.last_body || '',
@@ -825,13 +824,7 @@ let AuraService = class AuraService {
                 unread: Number(r.unread || 0),
                 member: mapProfile({
                     ...r,
-                    photos: r.photos,
-                    verified: false,
-                    vip: false,
-                    online: false,
-                    match_score: 90,
-                    newest_order: 0,
-                    is_demo: false
+                    id: r.profile_id
                 })
             }));
     }

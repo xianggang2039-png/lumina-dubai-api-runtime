@@ -419,6 +419,11 @@ async function bootstrap() {
         updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
       )
     `);
+            await db.execute((0, _drizzleorm.sql)`ALTER TABLE aura_memberships ADD COLUMN IF NOT EXISTS seller_tier text NOT NULL DEFAULT 'none'`);
+            await db.execute((0, _drizzleorm.sql)`ALTER TABLE aura_memberships ADD COLUMN IF NOT EXISTS seller_active_until timestamptz`);
+            await db.execute((0, _drizzleorm.sql)`ALTER TABLE aura_memberships ADD COLUMN IF NOT EXISTS credits integer NOT NULL DEFAULT 0`);
+            await db.execute((0, _drizzleorm.sql)`ALTER TABLE aura_memberships ADD COLUMN IF NOT EXISTS super_likes integer NOT NULL DEFAULT 0`);
+            await db.execute((0, _drizzleorm.sql)`ALTER TABLE aura_memberships ADD COLUMN IF NOT EXISTS boosts integer NOT NULL DEFAULT 0`);
             await db.execute((0, _drizzleorm.sql)`
       CREATE TABLE IF NOT EXISTS aura_saves (
         customer_id uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
