@@ -38,6 +38,11 @@ function _ts_param(paramIndex, decorator) {
 }
 const PAY_WORKER_URL = (process.env.PAY_WORKER_URL || 'https://pay.sonikaco.com').replace(/\/+$/, '');
 const AURA_PUBLIC_URL = (process.env.AURA_PUBLIC_URL || 'https://c.sonikaco.com').replace(/\/+$/, '');
+function textArray(values) {
+    const list = (Array.isArray(values) ? values : []).map((v)=>String(v ?? '')).filter((v)=>v.length > 0);
+    if (list.length === 0) return (0, _drizzleorm.sql)`ARRAY[]::text[]`;
+    return (0, _drizzleorm.sql)`ARRAY[${_drizzleorm.sql.join(list.map((v)=>(0, _drizzleorm.sql)`${v}`), (0, _drizzleorm.sql)`, `)}]::text[]`;
+}
 function mapProfile(row) {
     return {
         id: row.id,
@@ -200,7 +205,7 @@ let AuraService = class AuraService {
       VALUES
         (${customerId}, ${code}, ${input.name}, ${input.name}, ${Number(input.age) || 0},
          ${input.gender || 'female'}, ${input.country || ''}, ${input.country || ''},
-         ${input.city || ''}, '', ${role}, ${role}, ${photos}, ${circle}, ${circle},
+         ${input.city || ''}, '', ${role}, ${role}, ${textArray(photos)}, ${circle}, ${circle},
          'friends', ${input.contactType || 'wechat'}, ${input.contactValue || ''},
          false, false, true, false, 'active')
       ON CONFLICT (customer_id) WHERE customer_id IS NOT NULL DO UPDATE SET
@@ -253,7 +258,7 @@ let AuraService = class AuraService {
         circle = ${circle},
         bio_en = ${String(read('bio', current.bio_en))},
         bio_zh = ${String(read('bio', current.bio_zh))},
-        photos = ${photos},
+        photos = ${textArray(photos)},
         updated_at = now()
       WHERE id = ${current.id}
     `);
@@ -507,7 +512,7 @@ let AuraService = class AuraService {
       INSERT INTO aura_posts
         (author_customer, author_profile, text_zh, text_en, mood_zh, mood_en, images)
       VALUES
-        (${customerId}, ${own.id}, ${text}, ${text}, ${input.mood || ''}, ${input.mood || ''}, ${images})
+        (${customerId}, ${own.id}, ${text}, ${text}, ${input.mood || ''}, ${input.mood || ''}, ${textArray(images)})
       RETURNING *
     `);
         return {
@@ -1364,11 +1369,11 @@ let AuraService = class AuraService {
            ${p.countryCode || p.country_code || ''}, ${p.city || ''}, ${p.flag || ''},
            ${p.role_en || p.roleEn || ''}, ${p.role_zh || p.roleZh || ''},
            ${p.bio_en || p.bioEn || ''}, ${p.bio_zh || p.bioZh || ''},
-           ${photos}, ${Number(p.heightCm || p.height_cm || 0)}, ${p.langs || ''},
+           ${textArray(photos)}, ${Number(p.heightCm || p.height_cm || 0)}, ${p.langs || ''},
            ${p.dynamicKey || p.dynamic_key || 'all'}, ${p.dynamic_en || ''}, ${p.dynamic_zh || ''},
            ${p.ind_en || ''}, ${p.ind_zh || ''},
-           ${Array.isArray(p.tags_en) ? p.tags_en : []},
-           ${Array.isArray(p.tags_zh) ? p.tags_zh : []},
+           ${textArray(p.tags_en)},
+           ${textArray(p.tags_zh)},
            ${p.circle || 'both'}, ${p.intent || p.lookingFor || 'all'},
            ${p.contactType || p.contact_type || 'wechat'},
            ${p.contactValue || p.contact_value || ''},
