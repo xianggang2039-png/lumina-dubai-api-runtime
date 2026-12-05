@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8">
+  <script>
+    /* 首屏语言/方向预判：默认英文；只有用户手动切换过才按他选的来 */
+    (function () {
+      try {
+        var K = 'lumina_dubai_language', M = 'lumina_dubai_language_manual';
+        var pick = function (v) {
+          if (!v) return null;
+          v = String(v).toLowerCase();
+          if (v.indexOf('ar') === 0) return 'ar';
+          if (v.indexOf('zh') === 0) return 'zh';
+          if (v.indexOf('en') === 0) return 'en';
+          return null;
+        };
+        var lang = 'en';
+        if (localStorage.getItem(M) === '1') lang = pick(localStorage.getItem(K)) || 'en';
+        document.documentElement.setAttribute('lang', lang);
+        document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+      } catch (e) {
+        document.documentElement.setAttribute('lang', 'en');
+      }
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#F26A21">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Lumina">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="/pwa-icon-180.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="/ios-splash/splash-750x1334.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" href="/ios-splash/splash-828x1792.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" href="/ios-splash/splash-1125x2436.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" href="/ios-splash/splash-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)" href="/ios-splash/splash-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3)" href="/ios-splash/splash-1206x2622.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" href="/ios-splash/splash-1242x2688.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" href="/ios-splash/splash-1284x2778.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)" href="/ios-splash/splash-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3)" href="/ios-splash/splash-1320x2868.png">
+  <link rel="mask-icon" href="/favicon.svg" color="#F26A21">
+  <link rel="icon" href="/favicon.svg">
+  <title>Lumina Dubai</title>
+  <script type="module" crossorigin src="/assets/index-CoHYwDOT.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-B5gCnvbP.css">
+</head>
+
+<body>
+  <div id="root"></div>
+</body>
+
+</html>

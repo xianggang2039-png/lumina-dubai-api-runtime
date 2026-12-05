@@ -92,12 +92,13 @@ let AuthService = class AuthService {
         if (dto.password.length < 6) {
             throw new _common.BadRequestException('密码至少6位');
         }
-        // 手机号统一存储为国际格式（默认区号 971，不带 +），与登录匹配一致
+        // 手机号统一存储为国际格式；显式 +/00 前缀保留原国家码，否则默认区号 971
         const countryCode = dto.countryCode && dto.countryCode.trim() ? dto.countryCode.trim().replace(/^\+/, '') : '971';
-        let phoneDigits = rawPhone.replace(/^\+/, '').replace(/^00/, '').replace(/[^0-9]/g, '');
+        const explicitIntl = /^\s*(\+|00)/.test(rawPhone);
+        let phoneDigits = rawPhone.replace(/^\s*\+/, '').replace(/^00/, '').replace(/[^0-9]/g, '');
         // 兼容本地写法 05xxxxxxxx：去掉前导 0 后再拼国际区号，避免存成 97105...
-        if (phoneDigits.startsWith('0')) phoneDigits = phoneDigits.slice(1);
-        const phone = phoneDigits && !phoneDigits.startsWith(countryCode) ? `${countryCode}${phoneDigits}` : phoneDigits || '';
+        if (!explicitIntl && phoneDigits.startsWith('0')) phoneDigits = phoneDigits.slice(1);
+        const phone = !phoneDigits ? '' : explicitIntl ? phoneDigits : phoneDigits.startsWith(countryCode) ? phoneDigits : `${countryCode}${phoneDigits}`;
         const finalEmail = email || `${phone}@lumina.ae`;
         const existing = await this.db.select({
             id: _schema.customers.id

@@ -24,6 +24,9 @@ _export(exports, {
     get AURA_VIP_CREDITS () {
         return AURA_VIP_CREDITS;
     },
+    get AURA_VIP_DAYS () {
+        return AURA_VIP_DAYS;
+    },
     get AURA_VIP_PRICES () {
         return AURA_VIP_PRICES;
     },
@@ -32,14 +35,29 @@ _export(exports, {
     }
 });
 const AURA_VIP_PRICES = {
+    monthly: 99,
+    quarterly: 199,
+    yearly: 599,
+    // 兼容旧客户端
     silver: 49,
     gold: 129,
     diamond: 299
 };
 const AURA_VIP_CREDITS = {
+    monthly: 150,
+    quarterly: 400,
+    yearly: 1000,
     silver: 150,
     gold: 400,
     diamond: 1000
+};
+const AURA_VIP_DAYS = {
+    monthly: 30,
+    quarterly: 90,
+    yearly: 365,
+    silver: 30,
+    gold: 90,
+    diamond: 365
 };
 const AURA_SELLER_PRICES = {
     silver: 99,

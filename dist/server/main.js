@@ -505,7 +505,166 @@ async function bootstrap() {
       )
     `);
             await db.execute((0, _drizzleorm.sql)`CREATE INDEX IF NOT EXISTS idx_aura_showcase_status ON aura_showcase_items (status, sort_order)`);
-            logger.log('Auto-migration: columns ensured (..., connect_profiles, connect_rooms, connect_messages)');
+            // ── AURA 社交关系 / 动态 / 举报 / 活动 / 互助 / 后台 ──
+            await db.execute((0, _drizzleorm.sql)`ALTER TABLE aura_profiles ADD COLUMN IF NOT EXISTS circle text NOT NULL DEFAULT 'both'`);
+            await db.execute((0, _drizzleorm.sql)`ALTER TABLE aura_profiles ADD COLUMN IF NOT EXISTS intent text NOT NULL DEFAULT 'friends'`);
+            await db.execute((0, _drizzleorm.sql)`ALTER TABLE aura_profiles ADD COLUMN IF NOT EXISTS contact_type text NOT NULL DEFAULT 'wechat'`);
+            await db.execute((0, _drizzleorm.sql)`ALTER TABLE aura_profiles ADD COLUMN IF NOT EXISTS contact_value text NOT NULL DEFAULT ''`);
+            await db.execute((0, _drizzleorm.sql)`ALTER TABLE aura_profiles ADD COLUMN IF NOT EXISTS last_seen_at timestamptz`);
+            await db.execute((0, _drizzleorm.sql)`CREATE UNIQUE INDEX IF NOT EXISTS idx_aura_profiles_customer ON aura_profiles (customer_id) WHERE customer_id IS NOT NULL`);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_likes (
+        customer_id uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        profile_id uuid NOT NULL REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        kind text NOT NULL DEFAULT 'like',
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (customer_id, profile_id)
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_passes (
+        customer_id uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        profile_id uuid NOT NULL REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (customer_id, profile_id)
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_matches (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_a uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        user_b uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        profile_a uuid NOT NULL REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        profile_b uuid NOT NULL REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (user_a, user_b)
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_friend_requests (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        from_customer uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        to_customer uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        from_profile uuid NOT NULL REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        to_profile uuid NOT NULL REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        note text NOT NULL DEFAULT '',
+        status text NOT NULL DEFAULT 'pending',
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        responded_at timestamptz
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`CREATE INDEX IF NOT EXISTS idx_aura_friend_requests_to ON aura_friend_requests (to_customer, status, created_at DESC)`);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_friends (
+        user_a uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        user_b uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        profile_a uuid NOT NULL REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        profile_b uuid NOT NULL REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_a, user_b)
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_reports (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        reporter_customer uuid REFERENCES customers(id) ON DELETE SET NULL,
+        profile_id uuid REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        reason text NOT NULL,
+        status text NOT NULL DEFAULT 'open',
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        resolved_at timestamptz
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`CREATE INDEX IF NOT EXISTS idx_aura_reports_status ON aura_reports (status, created_at DESC)`);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_posts (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        author_customer uuid REFERENCES customers(id) ON DELETE SET NULL,
+        author_profile uuid REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        text_zh text NOT NULL DEFAULT '',
+        text_en text NOT NULL DEFAULT '',
+        mood_zh text NOT NULL DEFAULT '',
+        mood_en text NOT NULL DEFAULT '',
+        image text,
+        images text[] NOT NULL DEFAULT '{}',
+        like_count integer NOT NULL DEFAULT 0,
+        status text NOT NULL DEFAULT 'active',
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_post_likes (
+        post_id uuid NOT NULL REFERENCES aura_posts(id) ON DELETE CASCADE,
+        customer_id uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (post_id, customer_id)
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_comments (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        post_id uuid NOT NULL REFERENCES aura_posts(id) ON DELETE CASCADE,
+        author_customer uuid REFERENCES customers(id) ON DELETE SET NULL,
+        author_profile uuid REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        body text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_event_signups (
+        event_id text NOT NULL,
+        customer_id uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (event_id, customer_id)
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_aid_requests (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        author_customer uuid REFERENCES customers(id) ON DELETE SET NULL,
+        author_profile uuid REFERENCES aura_profiles(id) ON DELETE CASCADE,
+        title_zh text NOT NULL DEFAULT '',
+        title_en text NOT NULL DEFAULT '',
+        kind text NOT NULL DEFAULT 'other',
+        amount numeric NOT NULL DEFAULT 0,
+        story_zh text NOT NULL DEFAULT '',
+        story_en text NOT NULL DEFAULT '',
+        anonymous boolean NOT NULL DEFAULT false,
+        status text NOT NULL DEFAULT 'pending',
+        helpers integer NOT NULL DEFAULT 0,
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_aid_helpers (
+        request_id uuid NOT NULL REFERENCES aura_aid_requests(id) ON DELETE CASCADE,
+        customer_id uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (request_id, customer_id)
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_settings (
+        id integer PRIMARY KEY DEFAULT 1,
+        data jsonb NOT NULL DEFAULT '{}'::jsonb,
+        updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_settings (id, data)
+      VALUES (1, '{"registrationOpen":true,"demoBanner":true,"vipMonthly":99,"vipQuarterly":199,"vipYearly":599,"commission":15,"payout":85}'::jsonb)
+      ON CONFLICT (id) DO NOTHING
+    `);
+            await db.execute((0, _drizzleorm.sql)`
+      CREATE TABLE IF NOT EXISTS aura_audit (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        admin_id text NOT NULL DEFAULT '',
+        action text NOT NULL,
+        target text NOT NULL DEFAULT '',
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+            logger.log('Auto-migration: columns ensured (..., aura_profiles, aura_likes, aura_posts, connect_profiles)');
         } catch (e) {
             logger.warn(`Auto-migration skipped: ${e?.message || e}`);
         }

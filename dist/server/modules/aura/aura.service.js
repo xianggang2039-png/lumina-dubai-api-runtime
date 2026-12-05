@@ -37,7 +37,7 @@ function _ts_param(paramIndex, decorator) {
     };
 }
 const PAY_WORKER_URL = (process.env.PAY_WORKER_URL || 'https://pay.sonikaco.com').replace(/\/+$/, '');
-const AURA_PUBLIC_URL = (process.env.AURA_PUBLIC_URL || 'https://shop.sonikaco.com/aura').replace(/\/+$/, '');
+const AURA_PUBLIC_URL = (process.env.AURA_PUBLIC_URL || 'https://c.sonikaco.com').replace(/\/+$/, '');
 function mapProfile(row) {
     return {
         id: row.id,
@@ -65,26 +65,34 @@ function mapProfile(row) {
         ind_zh: row.ind_zh || '',
         tags_en: row.tags_en || [],
         tags_zh: row.tags_zh || [],
+        circle: row.circle || 'both',
+        intent: row.intent || 'friends',
+        contactType: row.contact_type || 'wechat',
+        contactValue: row.contact_value || '',
+        lastSeenAt: row.last_seen_at || null,
         verified: !!row.verified,
         vip: !!row.vip,
         online: !!row.online,
         matchScore: row.match_score || 90,
         newestOrder: row.newest_order || 0,
-        isDemo: !!row.is_demo
+        isDemo: !!row.is_demo,
+        status: row.status || 'active'
     };
 }
 let AuraService = class AuraService {
     async bootstrap(customerId) {
-        const [customer, membership, savedRows, blockedRows, threadRows] = await Promise.all([
+        const [customer, membership, savedRows, blockedRows, threadRows, social] = await Promise.all([
             this.authService.getCustomerById(customerId),
             this.getMembership(customerId),
-            this.db.execute((0, _drizzleorm.sql)`SELECT profile_id FROM aura_saves WHERE customer_id = ${customerId}`),
-            this.db.execute((0, _drizzleorm.sql)`SELECT profile_id FROM aura_blocks WHERE customer_id = ${customerId}`),
-            this.db.execute((0, _drizzleorm.sql)`SELECT COUNT(*)::int AS count FROM aura_threads WHERE customer_id = ${customerId}`)
+            this.db.execute((0, _drizzleorm.sql)`SELECT p.code AS profile_id FROM aura_saves s JOIN aura_profiles p ON p.id = s.profile_id WHERE s.customer_id = ${customerId}`),
+            this.db.execute((0, _drizzleorm.sql)`SELECT p.code AS profile_id FROM aura_blocks b JOIN aura_profiles p ON p.id = b.profile_id WHERE b.customer_id = ${customerId}`),
+            this.db.execute((0, _drizzleorm.sql)`SELECT COUNT(*)::int AS count FROM aura_threads WHERE customer_id = ${customerId}`),
+            this.socialState(customerId)
         ]);
         return {
             customer,
             membership,
+            ...social,
             savedIds: savedRows.map((r)=>r.profile_id),
             blockedIds: blockedRows.map((r)=>r.profile_id),
             counts: {
@@ -139,6 +147,529 @@ let AuraService = class AuraService {
     async isVip(customerId) {
         const membership = await this.getMembership(customerId);
         return membership.vipActive && membership.tier !== 'guest';
+    }
+    async findProfileByCustomer(customerId) {
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT * FROM aura_profiles
+      WHERE customer_id = ${customerId} AND status IN ('active', 'hidden')
+      LIMIT 1
+    `);
+        return (rows || [])[0] || null;
+    }
+    async requireOwnProfile(customerId) {
+        const profile = await this.findProfileByCustomer(customerId);
+        if (!profile) throw new _common.BadRequestException('请先创建会员资料');
+        return profile;
+    }
+    async registerAccount(input) {
+        const account = String(input.account || '').trim();
+        const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account);
+        if (!account || !input.password || !input.name) {
+            throw new _common.BadRequestException('昵称、登录账号和密码不能为空');
+        }
+        if (Number(input.age) < 18) throw new _common.BadRequestException('仅限 18 岁以上用户');
+        const auth = await this.authService.register({
+            email: isEmail ? account : undefined,
+            phone: isEmail ? undefined : account,
+            password: input.password,
+            fullName: input.name
+        });
+        const profile = await this.upsertOwnProfile(auth.customer.id, input);
+        const membership = await this.getMembership(auth.customer.id);
+        return {
+            ...auth,
+            profile: mapProfile(profile),
+            membership
+        };
+    }
+    async upsertOwnProfile(customerId, input) {
+        const existing = await this.findProfileByCustomer(customerId);
+        const code = existing?.code || `AURA-U-${customerId.replace(/-/g, '').slice(0, 10).toUpperCase()}`;
+        const photos = Array.isArray(input.photos) ? input.photos.filter((x)=>typeof x === 'string' && x.trim()).slice(0, 6) : existing?.photos || [];
+        const circle = [
+            'vanilla',
+            'kink',
+            'both'
+        ].includes(input.circle) ? input.circle : 'both';
+        const role = String(input.role || 'classic');
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_profiles
+        (customer_id, code, name_en, name_zh, age, gender, country, country_code,
+         city, flag, role_en, role_zh, photos, dynamic_key, circle, intent,
+         contact_type, contact_value, verified, vip, online, is_demo, status)
+      VALUES
+        (${customerId}, ${code}, ${input.name}, ${input.name}, ${Number(input.age) || 0},
+         ${input.gender || 'female'}, ${input.country || ''}, ${input.country || ''},
+         ${input.city || ''}, '', ${role}, ${role}, ${photos}, ${circle}, ${circle},
+         'friends', ${input.contactType || 'wechat'}, ${input.contactValue || ''},
+         false, false, true, false, 'active')
+      ON CONFLICT (customer_id) WHERE customer_id IS NOT NULL DO UPDATE SET
+        name_en = EXCLUDED.name_en,
+        name_zh = EXCLUDED.name_zh,
+        age = EXCLUDED.age,
+        gender = EXCLUDED.gender,
+        country = EXCLUDED.country,
+        country_code = EXCLUDED.country_code,
+        city = EXCLUDED.city,
+        role_en = EXCLUDED.role_en,
+        role_zh = EXCLUDED.role_zh,
+        photos = EXCLUDED.photos,
+        circle = EXCLUDED.circle,
+        contact_type = EXCLUDED.contact_type,
+        contact_value = EXCLUDED.contact_value,
+        online = true,
+        status = 'active',
+        updated_at = now()
+      RETURNING *
+    `);
+        return rows[0];
+    }
+    async updateOwnProfile(customerId, patch) {
+        const current = await this.requireOwnProfile(customerId);
+        const read = (key, fallback)=>patch[key] !== undefined ? patch[key] : fallback;
+        const name = String(read('name', current.name_en) || '').trim();
+        const age = Number(read('age', current.age));
+        if (!name) throw new _common.BadRequestException('昵称不能为空');
+        if (age < 18) throw new _common.BadRequestException('仅限 18 岁以上用户');
+        const photos = Array.isArray(patch.photos) ? patch.photos.filter((x)=>typeof x === 'string').slice(0, 6) : current.photos || [];
+        const circle = [
+            'vanilla',
+            'kink',
+            'both'
+        ].includes(patch.circle) ? patch.circle : current.circle || 'both';
+        await this.db.execute((0, _drizzleorm.sql)`
+      UPDATE aura_profiles SET
+        name_en = ${name},
+        name_zh = ${name},
+        age = ${age},
+        gender = ${String(read('gender', current.gender))},
+        country = ${String(read('country', current.country))},
+        country_code = ${String(read('country', current.country_code))},
+        city = ${String(read('city', current.city))},
+        role_en = ${String(read('role', current.role_en))},
+        role_zh = ${String(read('role', current.role_zh))},
+        contact_type = ${String(read('contactType', current.contact_type))},
+        contact_value = ${String(read('contactValue', current.contact_value))},
+        circle = ${circle},
+        bio_en = ${String(read('bio', current.bio_en))},
+        bio_zh = ${String(read('bio', current.bio_zh))},
+        photos = ${photos},
+        updated_at = now()
+      WHERE id = ${current.id}
+    `);
+        const fresh = await this.findProfileByCustomer(customerId);
+        return mapProfile(fresh);
+    }
+    async socialState(customerId) {
+        const [ownProfile, likes, passes, matches, friends, requests, signups, helped, posts, aidRequests] = await Promise.all([
+            this.findProfileByCustomer(customerId),
+            this.db.execute((0, _drizzleorm.sql)`
+          SELECT p.code AS profile_id, l.kind
+          FROM aura_likes l JOIN aura_profiles p ON p.id = l.profile_id
+          WHERE l.customer_id = ${customerId}
+        `),
+            this.db.execute((0, _drizzleorm.sql)`
+          SELECT p.code AS profile_id
+          FROM aura_passes x JOIN aura_profiles p ON p.id = x.profile_id
+          WHERE x.customer_id = ${customerId}
+        `),
+            this.db.execute((0, _drizzleorm.sql)`
+          SELECT p.code AS profile_id
+          FROM aura_matches m
+          JOIN aura_profiles p ON p.id = CASE WHEN m.user_a = ${customerId} THEN m.profile_b ELSE m.profile_a END
+          WHERE m.user_a = ${customerId} OR m.user_b = ${customerId}
+        `),
+            this.db.execute((0, _drizzleorm.sql)`
+          SELECT p.code AS profile_id
+          FROM aura_friends f
+          JOIN aura_profiles p ON p.id = CASE WHEN f.user_a = ${customerId} THEN f.profile_b ELSE f.profile_a END
+          WHERE f.user_a = ${customerId} OR f.user_b = ${customerId}
+        `),
+            this.db.execute((0, _drizzleorm.sql)`
+          SELECT r.id, r.from_customer, r.note, r.status, r.created_at,
+                 pf.code AS from_code, pt.code AS to_code
+          FROM aura_friend_requests r
+          JOIN aura_profiles pf ON pf.id = r.from_profile
+          JOIN aura_profiles pt ON pt.id = r.to_profile
+          WHERE (r.from_customer = ${customerId} OR r.to_customer = ${customerId})
+            AND r.status = 'pending'
+          ORDER BY r.created_at DESC
+        `),
+            this.db.execute((0, _drizzleorm.sql)`SELECT event_id FROM aura_event_signups WHERE customer_id = ${customerId}`),
+            this.db.execute((0, _drizzleorm.sql)`SELECT request_id FROM aura_aid_helpers WHERE customer_id = ${customerId}`),
+            this.postsFor(customerId),
+            this.listAidRequests(customerId)
+        ]);
+        const likedRows = likes;
+        const requestRows = requests;
+        const likesMeRows = ownProfile ? await this.db.execute((0, _drizzleorm.sql)`
+          SELECT DISTINCT p.code AS profile_id
+          FROM aura_likes l JOIN aura_profiles p ON p.customer_id = l.customer_id
+          WHERE l.profile_id = ${ownProfile.id} AND l.customer_id <> ${customerId}
+        `) : [];
+        return {
+            profile: ownProfile ? mapProfile(ownProfile) : null,
+            likes: likedRows.filter((r)=>r.kind === 'like' || r.kind === 'super').map((r)=>r.profile_id),
+            superLikes: likedRows.filter((r)=>r.kind === 'super').map((r)=>r.profile_id),
+            likesMe: likesMeRows.map((r)=>r.profile_id),
+            passed: passes.map((r)=>r.profile_id),
+            matches: matches.map((r)=>r.profile_id),
+            friends: friends.map((r)=>r.profile_id),
+            requests: requestRows.map((r)=>({
+                    id: r.id,
+                    profileId: r.from_customer === customerId ? r.to_code : r.from_code,
+                    direction: r.from_customer === customerId ? 'outgoing' : 'incoming',
+                    note: r.note || '',
+                    status: r.status,
+                    time: r.created_at
+                })),
+            eventSignups: signups.map((r)=>r.event_id),
+            aidHelped: helped.map((r)=>r.request_id),
+            posts,
+            aidRequests
+        };
+    }
+    async likeProfile(customerId, profileId, kind = 'like') {
+        const own = await this.requireOwnProfile(customerId);
+        const target = await this.requireProfile(profileId);
+        const existing = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT kind FROM aura_likes WHERE customer_id = ${customerId} AND profile_id = ${target.id}
+    `);
+        if (existing.length > 0) {
+            await this.db.execute((0, _drizzleorm.sql)`DELETE FROM aura_likes WHERE customer_id = ${customerId} AND profile_id = ${target.id}`);
+            await this.db.execute((0, _drizzleorm.sql)`
+        DELETE FROM aura_matches
+        WHERE (user_a = ${customerId} AND user_b = ${target.customer_id})
+           OR (user_a = ${target.customer_id} AND user_b = ${customerId})
+      `);
+            return {
+                liked: false,
+                super: false,
+                matched: false
+            };
+        }
+        await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_likes (customer_id, profile_id, kind)
+      VALUES (${customerId}, ${target.id}, ${kind})
+      ON CONFLICT (customer_id, profile_id) DO UPDATE SET kind = EXCLUDED.kind
+    `);
+        let matched = false;
+        if (target.customer_id) {
+            const mutual = await this.db.execute((0, _drizzleorm.sql)`
+        SELECT 1 FROM aura_likes
+        WHERE customer_id = ${target.customer_id} AND profile_id = ${own.id}
+        LIMIT 1
+      `);
+            if (mutual.length > 0) {
+                const [a, b] = [
+                    customerId,
+                    target.customer_id
+                ].sort();
+                const [profileA, profileB] = a === customerId ? [
+                    own.id,
+                    target.id
+                ] : [
+                    target.id,
+                    own.id
+                ];
+                await this.db.execute((0, _drizzleorm.sql)`
+          INSERT INTO aura_matches (user_a, user_b, profile_a, profile_b)
+          VALUES (${a}, ${b}, ${profileA}, ${profileB})
+          ON CONFLICT (user_a, user_b) DO NOTHING
+        `);
+                matched = true;
+            }
+        }
+        return {
+            liked: true,
+            super: kind === 'super',
+            matched
+        };
+    }
+    async passProfile(customerId, profileId) {
+        const target = await this.requireProfile(profileId);
+        const deleted = await this.db.execute((0, _drizzleorm.sql)`
+      DELETE FROM aura_passes WHERE customer_id = ${customerId} AND profile_id = ${target.id}
+      RETURNING profile_id
+    `);
+        if (deleted.length > 0) return {
+            passed: false
+        };
+        await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_passes (customer_id, profile_id) VALUES (${customerId}, ${target.id})
+      ON CONFLICT DO NOTHING
+    `);
+        return {
+            passed: true
+        };
+    }
+    async sendFriendRequest(customerId, profileId, note = '') {
+        const own = await this.requireOwnProfile(customerId);
+        const target = await this.requireProfile(profileId);
+        if (!target.customer_id) throw new _common.BadRequestException('示例资料暂不支持加好友');
+        if (target.customer_id === customerId) throw new _common.BadRequestException('不能加自己');
+        const reverse = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT id FROM aura_friend_requests
+      WHERE from_customer = ${target.customer_id} AND to_customer = ${customerId}
+        AND status = 'pending'
+      LIMIT 1
+    `);
+        if (reverse.length > 0) {
+            const requestId = reverse[0].id;
+            return this.respondFriendRequest(customerId, requestId, true);
+        }
+        const inserted = await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_friend_requests
+        (from_customer, to_customer, from_profile, to_profile, note)
+      VALUES (${customerId}, ${target.customer_id}, ${own.id}, ${target.id}, ${String(note || '').slice(0, 200)})
+      RETURNING id, status, created_at
+    `);
+        const r = inserted[0];
+        return {
+            id: r.id,
+            status: r.status,
+            time: r.created_at,
+            direction: 'outgoing',
+            profileId
+        };
+    }
+    async respondFriendRequest(customerId, requestId, accept) {
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT * FROM aura_friend_requests
+      WHERE id = ${requestId} AND to_customer = ${customerId} AND status = 'pending'
+      LIMIT 1
+    `);
+        const req = rows[0];
+        if (!req) throw new _common.NotFoundException('好友申请不存在');
+        await this.db.execute((0, _drizzleorm.sql)`
+      UPDATE aura_friend_requests SET status = ${accept ? 'accepted' : 'declined'}, responded_at = now()
+      WHERE id = ${requestId}
+    `);
+        if (accept) {
+            const [a, b] = [
+                req.from_customer,
+                req.to_customer
+            ].sort();
+            const [profileA, profileB] = a === req.from_customer ? [
+                req.from_profile,
+                req.to_profile
+            ] : [
+                req.to_profile,
+                req.from_profile
+            ];
+            await this.db.execute((0, _drizzleorm.sql)`
+        INSERT INTO aura_friends (user_a, user_b, profile_a, profile_b)
+        VALUES (${a}, ${b}, ${profileA}, ${profileB})
+        ON CONFLICT DO NOTHING
+      `);
+        }
+        return {
+            ok: true,
+            status: accept ? 'accepted' : 'declined'
+        };
+    }
+    async removeFriend(customerId, profileId) {
+        const target = await this.requireProfile(profileId);
+        if (!target.customer_id) return {
+            ok: true
+        };
+        await this.db.execute((0, _drizzleorm.sql)`
+      DELETE FROM aura_friends
+      WHERE (user_a = ${customerId} AND user_b = ${target.customer_id})
+         OR (user_a = ${target.customer_id} AND user_b = ${customerId})
+    `);
+        return {
+            ok: true
+        };
+    }
+    async reportProfile(customerId, profileId, reason) {
+        const text = String(reason || '').trim();
+        if (!text) throw new _common.BadRequestException('举报原因不能为空');
+        const target = await this.requireProfile(profileId);
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_reports (reporter_customer, profile_id, reason)
+      VALUES (${customerId}, ${target.id}, ${text.slice(0, 1000)})
+      RETURNING id, created_at
+    `);
+        const r = rows[0];
+        return {
+            id: r.id,
+            time: r.created_at,
+            status: 'open'
+        };
+    }
+    async addPost(customerId, input) {
+        const own = await this.requireOwnProfile(customerId);
+        const text = String(input.text || '').trim();
+        if (!text) throw new _common.BadRequestException('动态内容不能为空');
+        const images = Array.isArray(input.images) ? input.images.filter((x)=>typeof x === 'string').slice(0, 6) : [];
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_posts
+        (author_customer, author_profile, text_zh, text_en, mood_zh, mood_en, images)
+      VALUES
+        (${customerId}, ${own.id}, ${text}, ${text}, ${input.mood || ''}, ${input.mood || ''}, ${images})
+      RETURNING *
+    `);
+        return {
+            ...this.mapPost(rows[0], customerId),
+            authorId: own.code,
+            mine: true
+        };
+    }
+    async postsFor(customerId) {
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT p.*, pr.name_en, pr.name_zh, pr.photos, pr.code AS author_code,
+             (SELECT COUNT(*)::int FROM aura_post_likes l WHERE l.post_id = p.id) AS likes,
+             EXISTS(SELECT 1 FROM aura_post_likes l WHERE l.post_id = p.id AND l.customer_id = ${customerId}) AS liked
+      FROM aura_posts p
+      LEFT JOIN aura_profiles pr ON pr.id = p.author_profile
+      WHERE p.status = 'active'
+      ORDER BY p.created_at DESC
+      LIMIT 100
+    `);
+        return rows.map((r)=>this.mapPost(r, customerId));
+    }
+    mapPost(r, customerId) {
+        return {
+            id: r.id,
+            authorId: r.author_code || r.author_profile || 'me',
+            authorName: r.name_en || r.name_zh || '',
+            authorPhotos: r.photos || [],
+            text: {
+                zh: r.text_zh || r.text_en || '',
+                en: r.text_en || r.text_zh || ''
+            },
+            mood: {
+                zh: r.mood_zh || '',
+                en: r.mood_en || ''
+            },
+            time: r.created_at,
+            image: r.image || undefined,
+            images: r.images || [],
+            likes: Number(r.likes ?? r.like_count ?? 0),
+            liked: !!r.liked,
+            mine: r.author_customer === customerId
+        };
+    }
+    async togglePostLike(customerId, postId) {
+        const existing = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT 1 FROM aura_post_likes WHERE post_id = ${postId} AND customer_id = ${customerId}
+    `);
+        if (existing.length > 0) {
+            await this.db.execute((0, _drizzleorm.sql)`DELETE FROM aura_post_likes WHERE post_id = ${postId} AND customer_id = ${customerId}`);
+            return {
+                liked: false
+            };
+        }
+        await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_post_likes (post_id, customer_id) VALUES (${postId}, ${customerId})
+      ON CONFLICT DO NOTHING
+    `);
+        return {
+            liked: true
+        };
+    }
+    async addComment(customerId, postId, body) {
+        const own = await this.requireOwnProfile(customerId);
+        const text = String(body || '').trim();
+        if (!text) throw new _common.BadRequestException('评论不能为空');
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_comments (post_id, author_customer, author_profile, body)
+      VALUES (${postId}, ${customerId}, ${own.id}, ${text.slice(0, 500)})
+      RETURNING id, created_at
+    `);
+        return {
+            id: rows[0].id,
+            text,
+            time: rows[0].created_at,
+            authorId: own.id
+        };
+    }
+    async toggleEventSignup(customerId, eventId) {
+        const key = String(eventId || '').trim();
+        if (!key) throw new _common.BadRequestException('活动 ID 不能为空');
+        const deleted = await this.db.execute((0, _drizzleorm.sql)`
+      DELETE FROM aura_event_signups WHERE event_id = ${key} AND customer_id = ${customerId}
+      RETURNING event_id
+    `);
+        if (deleted.length > 0) return {
+            joined: false
+        };
+        await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_event_signups (event_id, customer_id) VALUES (${key}, ${customerId})
+      ON CONFLICT DO NOTHING
+    `);
+        return {
+            joined: true
+        };
+    }
+    async addAidRequest(customerId, input) {
+        const own = await this.requireOwnProfile(customerId);
+        const title = String(input.title || '').trim();
+        const story = String(input.story || '').trim();
+        if (!title || !story) throw new _common.BadRequestException('标题和说明不能为空');
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_aid_requests
+        (author_customer, author_profile, title_zh, title_en, kind, amount, story_zh, story_en, anonymous)
+      VALUES
+        (${customerId}, ${own.id}, ${title}, ${title}, ${input.kind || 'other'},
+         ${Number(input.amount) || 0}, ${story}, ${story}, ${!!input.anonymous})
+      RETURNING *
+    `);
+        return this.mapAid(rows[0]);
+    }
+    async listAidRequests(customerId) {
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT a.*, pr.name_en, pr.name_zh, pr.code AS author_code,
+             (SELECT COUNT(*)::int FROM aura_aid_helpers h WHERE h.request_id = a.id) AS helpers_count,
+             EXISTS(SELECT 1 FROM aura_aid_helpers h WHERE h.request_id = a.id AND h.customer_id = ${customerId}) AS helped
+      FROM aura_aid_requests a
+      LEFT JOIN aura_profiles pr ON pr.id = a.author_profile
+      WHERE a.status IN ('approved', 'pending') AND (a.status = 'approved' OR a.author_customer = ${customerId})
+      ORDER BY a.created_at DESC
+      LIMIT 100
+    `);
+        return rows.map((r)=>({
+                ...this.mapAid(r),
+                helped: !!r.helped
+            }));
+    }
+    mapAid(r) {
+        return {
+            id: r.id,
+            authorId: r.author_code || r.author_profile || 'me',
+            authorName: r.anonymous ? '' : r.name_en || r.name_zh || '',
+            title: {
+                zh: r.title_zh,
+                en: r.title_en
+            },
+            kind: r.kind,
+            amount: Number(r.amount || 0),
+            story: {
+                zh: r.story_zh,
+                en: r.story_en
+            },
+            anonymous: !!r.anonymous,
+            status: r.status,
+            time: r.created_at,
+            helpers: Number(r.helpers_count ?? r.helpers ?? 0)
+        };
+    }
+    async toggleAidHelp(customerId, requestId) {
+        const deleted = await this.db.execute((0, _drizzleorm.sql)`
+      DELETE FROM aura_aid_helpers WHERE request_id = ${requestId} AND customer_id = ${customerId}
+      RETURNING request_id
+    `);
+        if (deleted.length > 0) return {
+            helped: false
+        };
+        await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_aid_helpers (request_id, customer_id) VALUES (${requestId}, ${customerId})
+      ON CONFLICT DO NOTHING
+    `);
+        return {
+            helped: true
+        };
     }
     async listProfiles(customerId, query) {
         const rows = await this.db.execute((0, _drizzleorm.sql)`
@@ -197,20 +728,30 @@ let AuraService = class AuraService {
         };
     }
     async requireProfile(profileId) {
+        const key = String(profileId || '').trim();
         const rows = await this.db.execute((0, _drizzleorm.sql)`
       SELECT * FROM aura_profiles
-      WHERE id = ${profileId} AND status = 'active'
+      WHERE (code = ${key} OR id::text = ${key}) AND status = 'active'
       LIMIT 1
     `);
         const row = rows[0];
         if (!row) throw new _common.NotFoundException('会员不存在');
         return row;
     }
+    async findProfileAny(profileId) {
+        const key = String(profileId || '').trim();
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT * FROM aura_profiles WHERE code = ${key} OR id::text = ${key} LIMIT 1
+    `);
+        const row = rows[0];
+        if (!row) throw new _common.NotFoundException('会员不存在');
+        return row;
+    }
     async toggleSave(customerId, profileId) {
-        await this.requireProfile(profileId);
+        const target = await this.requireProfile(profileId);
         const deleted = await this.db.execute((0, _drizzleorm.sql)`
       DELETE FROM aura_saves
-      WHERE customer_id = ${customerId} AND profile_id = ${profileId}
+      WHERE customer_id = ${customerId} AND profile_id = ${target.id}
       RETURNING profile_id
     `);
         if (deleted.length > 0) {
@@ -220,7 +761,7 @@ let AuraService = class AuraService {
         }
         await this.db.execute((0, _drizzleorm.sql)`
       INSERT INTO aura_saves (customer_id, profile_id)
-      VALUES (${customerId}, ${profileId})
+      VALUES (${customerId}, ${target.id})
       ON CONFLICT DO NOTHING
     `);
         return {
@@ -228,10 +769,10 @@ let AuraService = class AuraService {
         };
     }
     async toggleBlock(customerId, profileId) {
-        await this.requireProfile(profileId);
+        const target = await this.requireProfile(profileId);
         const deleted = await this.db.execute((0, _drizzleorm.sql)`
       DELETE FROM aura_blocks
-      WHERE customer_id = ${customerId} AND profile_id = ${profileId}
+      WHERE customer_id = ${customerId} AND profile_id = ${target.id}
       RETURNING profile_id
     `);
         if (deleted.length > 0) {
@@ -241,12 +782,12 @@ let AuraService = class AuraService {
         }
         await this.db.execute((0, _drizzleorm.sql)`
       INSERT INTO aura_blocks (customer_id, profile_id)
-      VALUES (${customerId}, ${profileId})
+      VALUES (${customerId}, ${target.id})
       ON CONFLICT DO NOTHING
     `);
         await this.db.execute((0, _drizzleorm.sql)`
       DELETE FROM aura_saves
-      WHERE customer_id = ${customerId} AND profile_id = ${profileId}
+      WHERE customer_id = ${customerId} AND profile_id = ${target.id}
     `);
         return {
             blocked: true
@@ -290,10 +831,10 @@ let AuraService = class AuraService {
             }));
     }
     async openThread(customerId, profileId) {
-        await this.requireProfile(profileId);
+        const target = await this.requireProfile(profileId);
         const blocked = await this.db.execute((0, _drizzleorm.sql)`
       SELECT 1 FROM aura_blocks
-      WHERE customer_id = ${customerId} AND profile_id = ${profileId}
+      WHERE customer_id = ${customerId} AND profile_id = ${target.id}
       LIMIT 1
     `);
         if (blocked.length > 0) {
@@ -301,7 +842,7 @@ let AuraService = class AuraService {
         }
         const rows = await this.db.execute((0, _drizzleorm.sql)`
       INSERT INTO aura_threads (customer_id, profile_id)
-      VALUES (${customerId}, ${profileId})
+      VALUES (${customerId}, ${target.id})
       ON CONFLICT (customer_id, profile_id)
       DO UPDATE SET customer_id = EXCLUDED.customer_id
       RETURNING id
@@ -369,6 +910,29 @@ let AuraService = class AuraService {
       UPDATE aura_threads SET last_message_at = now()
       WHERE id = ${threadId}
     `);
+        // 真实会员之间的双向投递：同时写入对方的会话，保证换设备/换账号能看到
+        const ownProfile = await this.findProfileByCustomer(customerId);
+        const peerRows = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT customer_id, code FROM aura_profiles WHERE id = ${thread.profile_id} LIMIT 1
+    `);
+        const peer = peerRows[0];
+        if (ownProfile && peer?.customer_id) {
+            const reciprocal = await this.db.execute((0, _drizzleorm.sql)`
+        INSERT INTO aura_threads (customer_id, profile_id)
+        VALUES (${peer.customer_id}, ${ownProfile.id})
+        ON CONFLICT (customer_id, profile_id)
+        DO UPDATE SET last_message_at = now()
+        RETURNING id
+      `);
+            const reciprocalId = reciprocal[0].id;
+            await this.db.execute((0, _drizzleorm.sql)`
+        INSERT INTO aura_messages (thread_id, sender, body)
+        VALUES (${reciprocalId}, 'profile', ${text})
+      `);
+            await this.db.execute((0, _drizzleorm.sql)`
+        UPDATE aura_threads SET last_message_at = now() WHERE id = ${reciprocalId}
+      `);
+        }
         const m = rows[0];
         return {
             id: m.id,
@@ -522,13 +1086,14 @@ let AuraService = class AuraService {
             if (claimed.length === 0) return;
             if (order.kind === 'vip') {
                 const credits = _auraconstants.AURA_VIP_CREDITS[order.tier || ''] || 0;
-                const extraSuper = order.tier === 'diamond' ? 50 : order.tier === 'gold' ? 15 : 5;
-                const extraBoosts = order.tier === 'diamond' ? 15 : order.tier === 'gold' ? 5 : 1;
+                const days = _auraconstants.AURA_VIP_DAYS[order.tier || ''] || 30;
+                const extraSuper = order.tier === 'diamond' || order.tier === 'yearly' ? 50 : order.tier === 'gold' ? 15 : 5;
+                const extraBoosts = order.tier === 'diamond' || order.tier === 'yearly' ? 15 : order.tier === 'gold' ? 5 : 1;
                 await tx.execute((0, _drizzleorm.sql)`
           INSERT INTO aura_memberships
             (customer_id, tier, active_until, credits, super_likes, boosts)
           VALUES
-            (${order.customer_id}, ${order.tier}, now() + interval '30 days',
+            (${order.customer_id}, ${order.tier}, now() + make_interval(days => ${days}),
              ${credits}, ${extraSuper}, ${extraBoosts})
           ON CONFLICT (customer_id) DO UPDATE SET
             tier = EXCLUDED.tier,
@@ -851,6 +1416,156 @@ let AuraService = class AuraService {
         return {
             ok: true
         };
+    }
+    async adminOverview() {
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT
+        (SELECT COUNT(*)::int FROM aura_profiles WHERE is_demo = false) AS real_members,
+        (SELECT COUNT(*)::int FROM aura_profiles WHERE is_demo = true) AS demo_members,
+        (SELECT COUNT(*)::int FROM aura_memberships WHERE active_until > now() AND tier <> 'guest') AS active_vip,
+        (SELECT COUNT(*)::int FROM aura_messages) AS messages,
+        (SELECT COUNT(*)::int FROM aura_reports WHERE status = 'open') AS open_reports,
+        (SELECT COUNT(*)::int FROM aura_orders WHERE status = 'paid') AS paid_orders,
+        (SELECT COALESCE(SUM(amount_aed), 0)::text FROM aura_orders WHERE status = 'paid') AS revenue,
+        (SELECT COUNT(*)::int FROM aura_posts WHERE status = 'active') AS posts,
+        (SELECT COUNT(*)::int FROM aura_threads) AS threads
+    `);
+        return rows[0];
+    }
+    async adminMembers(query = '') {
+        const q = `%${String(query || '').trim()}%`;
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT p.*, c.email, c.phone, c.status AS customer_status, c.created_at AS joined_at,
+             m.tier, m.active_until, m.seller_tier
+      FROM aura_profiles p
+      LEFT JOIN customers c ON c.id = p.customer_id
+      LEFT JOIN aura_memberships m ON m.customer_id = p.customer_id
+      WHERE p.is_demo = false
+        AND (${query.trim() === ''} OR p.name_en ILIKE ${q} OR p.name_zh ILIKE ${q} OR p.city ILIKE ${q} OR c.email ILIKE ${q})
+      ORDER BY p.created_at DESC
+      LIMIT 200
+    `);
+        return rows.map((r)=>({
+                ...mapProfile(r),
+                email: r.email || '',
+                phone: r.phone || '',
+                customerStatus: r.customer_status || '',
+                joinedAt: r.joined_at,
+                membershipTier: r.tier || 'guest',
+                membershipUntil: r.active_until,
+                sellerTier: r.seller_tier || 'none'
+            }));
+    }
+    async adminUpdateProfile(id, patch, adminId = '') {
+        const current = await this.findProfileAny(id);
+        const name = String(patch.name ?? current.name_en ?? '').trim();
+        const status = [
+            'active',
+            'hidden',
+            'banned'
+        ].includes(String(patch.status)) ? String(patch.status) : current.status;
+        await this.db.execute((0, _drizzleorm.sql)`
+      UPDATE aura_profiles SET
+        name_en = ${name}, name_zh = ${name},
+        age = ${Number(patch.age ?? current.age) || 0},
+        city = ${String(patch.city ?? current.city)},
+        role_en = ${String(patch.role ?? current.role_en)},
+        role_zh = ${String(patch.role ?? current.role_zh)},
+        circle = ${String(patch.circle ?? current.circle ?? 'both')},
+        contact_type = ${String(patch.contactType ?? current.contact_type ?? 'wechat')},
+        contact_value = ${String(patch.contactValue ?? current.contact_value ?? '')},
+        bio_en = ${String(patch.bio ?? current.bio_en ?? '')},
+        bio_zh = ${String(patch.bio ?? current.bio_zh ?? '')},
+        photos = ${Array.isArray(patch.photos) ? patch.photos : current.photos || []},
+        vip = ${patch.vip ?? current.vip},
+        verified = ${patch.verified ?? current.verified},
+        online = ${patch.online ?? current.online},
+        status = ${status},
+        updated_at = now()
+      WHERE id = ${id}
+    `);
+        await this.audit(adminId, 'profile.update', id);
+        return {
+            ok: true
+        };
+    }
+    async adminReports(status = 'open') {
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT r.*, p.name_en, p.name_zh, p.code,
+             c.email AS reporter_email
+      FROM aura_reports r
+      LEFT JOIN aura_profiles p ON p.id = r.profile_id
+      LEFT JOIN customers c ON c.id = r.reporter_customer
+      WHERE (${status === 'all'} OR r.status = ${status})
+      ORDER BY r.created_at DESC
+      LIMIT 200
+    `);
+        return rows.map((r)=>({
+                id: r.id,
+                reason: r.reason,
+                status: r.status,
+                time: r.created_at,
+                reporterEmail: r.reporter_email || '',
+                profileId: r.profile_id,
+                profileName: r.name_en || r.name_zh || '',
+                profileCode: r.code || ''
+            }));
+    }
+    async adminResolveReport(id, status, adminId = '') {
+        await this.db.execute((0, _drizzleorm.sql)`
+      UPDATE aura_reports SET status = ${status}, resolved_at = now() WHERE id = ${id}
+    `);
+        await this.audit(adminId, `report.${status}`, id);
+        return {
+            ok: true
+        };
+    }
+    async adminOrders() {
+        const rows = await this.db.execute((0, _drizzleorm.sql)`
+      SELECT o.*, c.email, c.full_name
+      FROM aura_orders o
+      LEFT JOIN customers c ON c.id = o.customer_id
+      ORDER BY o.created_at DESC
+      LIMIT 200
+    `);
+        return rows;
+    }
+    async adminGrantMembership(customerId, tier, days, adminId = '') {
+        const safeTier = String(tier || 'monthly');
+        const safeDays = Math.max(1, Math.min(3650, Number(days) || 30));
+        await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_memberships (customer_id, tier, active_until, credits)
+      VALUES (${customerId}, ${safeTier}, now() + make_interval(days => ${safeDays}), 0)
+      ON CONFLICT (customer_id) DO UPDATE SET
+        tier = EXCLUDED.tier,
+        active_until = GREATEST(COALESCE(aura_memberships.active_until, now()), EXCLUDED.active_until),
+        updated_at = now()
+    `);
+        await this.db.execute((0, _drizzleorm.sql)`
+      UPDATE aura_profiles SET vip = true, updated_at = now() WHERE customer_id = ${customerId}
+    `);
+        await this.audit(adminId, 'membership.grant', customerId);
+        return {
+            ok: true
+        };
+    }
+    async adminSettings() {
+        const rows = await this.db.execute((0, _drizzleorm.sql)`SELECT data FROM aura_settings WHERE id = 1`);
+        return rows[0]?.data || {};
+    }
+    async adminSaveSettings(data, adminId = '') {
+        await this.db.execute((0, _drizzleorm.sql)`
+      UPDATE aura_settings SET data = ${JSON.stringify(data)}::jsonb, updated_at = now() WHERE id = 1
+    `);
+        await this.audit(adminId, 'settings.save', 'aura');
+        return {
+            ok: true
+        };
+    }
+    async audit(adminId, action, target) {
+        await this.db.execute((0, _drizzleorm.sql)`
+      INSERT INTO aura_audit (admin_id, action, target) VALUES (${adminId || ''}, ${action}, ${target || ''})
+    `);
     }
     constructor(db, authService){
         this.db = db;
