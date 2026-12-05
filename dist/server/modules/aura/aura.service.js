@@ -1429,8 +1429,8 @@ let AuraService = class AuraService {
     async adminOverview() {
         const rows = await this.db.execute((0, _drizzleorm.sql)`
       SELECT
-        (SELECT COUNT(*)::int FROM aura_profiles WHERE is_demo = false) AS real_members,
-        (SELECT COUNT(*)::int FROM aura_profiles WHERE is_demo = true) AS demo_members,
+        (SELECT COUNT(*)::int FROM aura_profiles WHERE customer_id IS NOT NULL) AS real_members,
+        (SELECT COUNT(*)::int FROM aura_profiles WHERE customer_id IS NULL) AS demo_members,
         (SELECT COUNT(*)::int FROM aura_memberships WHERE active_until > now() AND tier <> 'guest') AS active_vip,
         (SELECT COUNT(*)::int FROM aura_messages) AS messages,
         (SELECT COUNT(*)::int FROM aura_reports WHERE status = 'open') AS open_reports,
