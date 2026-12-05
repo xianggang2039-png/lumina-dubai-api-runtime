@@ -86,6 +86,8 @@ function mapProfile(row) {
 }
 let AuraService = class AuraService {
     async bootstrap(customerId) {
+        const own = await this.findProfileByCustomer(customerId);
+        if (own?.status === 'banned') throw new _common.ForbiddenException('该账号已被封禁，请联系客服');
         const [customer, membership, savedRows, blockedRows, threadRows, social] = await Promise.all([
             this.authService.getCustomerById(customerId),
             this.getMembership(customerId),
@@ -156,7 +158,7 @@ let AuraService = class AuraService {
     async findProfileByCustomer(customerId) {
         const rows = await this.db.execute((0, _drizzleorm.sql)`
       SELECT * FROM aura_profiles
-      WHERE customer_id = ${customerId} AND status IN ('active', 'hidden')
+      WHERE customer_id = ${customerId} AND status IN ('active', 'hidden', 'banned')
       LIMIT 1
     `);
         return (rows || [])[0] || null;
@@ -164,6 +166,7 @@ let AuraService = class AuraService {
     async requireOwnProfile(customerId) {
         const profile = await this.findProfileByCustomer(customerId);
         if (!profile) throw new _common.BadRequestException('请先创建会员资料');
+        if (profile.status === 'banned') throw new _common.ForbiddenException('该账号已被封禁，请联系客服');
         return profile;
     }
     async registerAccount(input) {
